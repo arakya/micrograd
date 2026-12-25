@@ -1,6 +1,12 @@
 import random
 from .engine import Value
 
+_ACTIVATIONS = {
+    "relu": lambda v: v.relu(),
+    "tanh": lambda v: v.tanh(),
+}
+
+
 class Module:
 
     def zero_grad(self):
@@ -10,22 +16,31 @@ class Module:
     def parameters(self):
         return []
 
+
 class Neuron(Module):
 
-    def __init__(self, nin, nonlin=True):
-        self.w = [Value(random.uniform(-1,1)) for _ in range(nin)]
+    def __init__(self, nin, nonlin=True, op="relu"):
+        op_normalized = op.lower()
+        if op_normalized not in _ACTIVATIONS:
+            raise ValueError(f"Unsupported activation op {op!r}; expected one of {tuple(_ACTIVATIONS)}")
+        self.w = [Value(random.uniform(-1, 1)) for _ in range(nin)]
         self.b = Value(0)
         self.nonlin = nonlin
+        self.op = op_normalized
 
     def __call__(self, x):
-        act = sum((wi*xi for wi,xi in zip(self.w, x)), self.b)
-        return act.relu() if self.nonlin else act
+        act = sum((wi * xi for wi, xi in zip(self.w, x)), self.b)
+        if not self.nonlin:
+            return act
+        return _ACTIVATIONS[self.op](act)
 
     def parameters(self):
         return self.w + [self.b]
 
     def __repr__(self):
-        return f"{'ReLU' if self.nonlin else 'Linear'}Neuron({len(self.w)})"
+        label = self.op.upper() if self.nonlin else "Linear"
+        return f"{label}Neuron({len(self.w)})"
+
 
 class Layer(Module):
 
@@ -42,11 +57,15 @@ class Layer(Module):
     def __repr__(self):
         return f"Layer of [{', '.join(str(n) for n in self.neurons)}]"
 
+
 class MLP(Module):
 
-    def __init__(self, nin, nouts):
+    def __init__(self, nin, nouts, op="relu"):
         sz = [nin] + nouts
-        self.layers = [Layer(sz[i], sz[i+1], nonlin=i!=len(nouts)-1) for i in range(len(nouts))]
+        self.layers = [
+            Layer(sz[i], sz[i + 1], nonlin=(i != len(nouts) - 1), op=op)
+            for i in range(len(nouts))
+        ]
 
     def __call__(self, x):
         for layer in self.layers:

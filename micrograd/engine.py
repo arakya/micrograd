@@ -99,3 +99,14 @@ class Value:
         out._backward = _backward
     
         return out
+
+    def ReLu(self):
+        x = self.data
+        out = Value(0 if self.data < 0 else self.data, (self, ), 'ReLu')
+
+        def _backward():
+            self.grad += (out.data > 0) * out.grad
+            
+        out._backward = _backward
+    
+        return out
