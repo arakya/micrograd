@@ -84,7 +84,7 @@ class Value:
         out = Value(math.exp(x), (self, ), 'exp')
         def _backward():
             self.grad += out.data * out.grad  
-        out._backward()
+        out._backward = _backward()
 
         return out
 
@@ -100,7 +100,7 @@ class Value:
     
         return out
 
-    def ReLu(self):
+    def relu(self):
         x = self.data
         out = Value(0 if self.data < 0 else self.data, (self, ), 'ReLu')
 
